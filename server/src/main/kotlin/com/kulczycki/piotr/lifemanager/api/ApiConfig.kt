@@ -10,4 +10,6 @@ object ApiConfig {
         embeddedServer(Netty, port = SERVER_PORT, host = "0.0.0.0", module = Application::apiModule)
             .start(wait = true)
     }
+
+    fun host
 }

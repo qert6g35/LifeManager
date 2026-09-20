@@ -1,4 +1,4 @@
-package com.kulczycki.piotr.lifemanager
+package com.kulczycki.piotr.lifemanager.network
 
 import com.kulczycki.piotr.lifemanager.api.DEFAULT_SPACE_ID
 import com.kulczycki.piotr.lifemanager.api.TaskInput

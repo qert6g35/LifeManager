@@ -13,37 +13,54 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.kulczycki.piotr.lifemanager.api.TaskInput
-import com.kulczycki.piotr.lifemanager.domainModels.Task
+import com.kulczycki.piotr.lifemanager.repos.TasksRepository
 import kotlinx.coroutines.launch
 
 @Composable
 fun App() {
     val scope = rememberCoroutineScope()
-    val client = remember { TaskClient("http://localhost:$SERVER_PORT", createTaskHttpClient()) }
-    var tasks by remember { mutableStateOf<List<Task>>(emptyList()) }
+    val tasksRepository = remember { TasksRepository() }
+    val tasks by tasksRepository.tasks.collectAsState()
     var title by remember { mutableStateOf("") }
-    var filter by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
 
-    fun refresh() {
-        scope.launch {
-            runCatching { client.list() }
-                .onSuccess { tasks = it; error = null }
-                .onFailure { error = it.message ?: "Unable to load tasks" }
-        }
+    LaunchedEffect(Unit) {
+        runCatching { tasksRepository.refresh() }
+            .onSuccess { error = null }
+            .onFailure { error = it.message ?: "Unable to load tasks" }
     }
-
-    LaunchedEffect(Unit) { refresh() }
     MaterialTheme {
         Column(
             modifier = Modifier.fillMaxSize().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Tasks", style = MaterialTheme.typography.headlineMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier
+                    .fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ){
+                Text("Tasks", style = MaterialTheme.typography.headlineMedium)
+                Button(
+                    onClick = {
+                        scope.launch {
+                            runCatching { tasksRepository.refresh() }
+                                .onSuccess { error = null }
+                                .onFailure { error = it.message ?: "Unable to load tasks" }
+                        }
+                    }
+                ) {
+                    Text("Refresh")
+                }
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
@@ -55,16 +72,16 @@ fun App() {
                     onClick = {
                         scope.launch {
                             runCatching {
-                                tasks = tasks.plus(client.create(
+                                tasksRepository.create(
                                     TaskInput(
                                         title = title,
                                         startEpochMillis = System.currentTimeMillis(),
                                         lifetimeMillis = 86_400_000,
                                     ),
-                                ))
+                                )
                             }.onSuccess {
                                 title = ""
-                                refresh()
+                                error = null
                             }.onFailure { error = it.message ?: "Unable to create task" }
                         }
                     },
@@ -82,16 +99,16 @@ fun App() {
                             if (!task.isDone) {
                                 Button(onClick = {
                                     scope.launch {
-                                        runCatching { client.complete(task.id) }
-                                            .onSuccess { refresh() }
+                                        runCatching { tasksRepository.complete(task.id) }
+                                                .onSuccess { error = null }
                                             .onFailure { error = it.message ?: "Unable to complete task" }
                                     }
                                 }) { Text("Done") }
                             }
                             Button(onClick = {
                                 scope.launch {
-                                    runCatching { client.delete(task.id) }
-                                        .onSuccess { refresh() }
+                                    runCatching { tasksRepository.delete(task.id) }
+                                        .onSuccess { error = null }
                                         .onFailure { error = it.message ?: "Unable to delete task" }
                                 }
                             }) { Text("Delete") }
