@@ -1,7 +1,7 @@
 package com.kulczycki.piotr.lifemanager
 
 import com.kulczycki.piotr.lifemanager.api.ApiConfig
-import com.kulczycki.piotr.lifemanager.api.apiModule
+import com.kulczycki.piotr.lifemanager.api.modules.apiModule
 import com.kulczycki.piotr.lifemanager.database.DatabaseConfig
 import io.ktor.server.application.Application
 

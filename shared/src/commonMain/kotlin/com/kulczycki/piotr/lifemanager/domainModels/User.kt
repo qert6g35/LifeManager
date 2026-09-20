@@ -5,5 +5,5 @@ package com.kulczycki.piotr.lifemanager.domainModels
 data class User(
     val id: Int,
     val name: String,
-    val balances: Map<Currency, Long>,
+//    val balances: Map<Currency, Long>,
 )

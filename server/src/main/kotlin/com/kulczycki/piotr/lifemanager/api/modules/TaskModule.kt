@@ -1,24 +1,26 @@
-package com.kulczycki.piotr.lifemanager.api
+package com.kulczycki.piotr.lifemanager.api.modules
 
+import com.kulczycki.piotr.lifemanager.api.DEFAULT_SPACE_ID
+import com.kulczycki.piotr.lifemanager.api.ErrorResponse
+import com.kulczycki.piotr.lifemanager.api.TaskListResponse
+import com.kulczycki.piotr.lifemanager.api.TaskResponse
 import com.kulczycki.piotr.lifemanager.database.TaskRepository
 import io.ktor.http.HttpStatusCode
-import io.ktor.serialization.kotlinx.json.json
-import io.ktor.server.application.*
-import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.application.Application
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
-import io.ktor.server.response.respondText
-import io.ktor.server.routing.*
-import kotlinx.serialization.json.Json
+import io.ktor.server.routing.delete
+import io.ktor.server.routing.get
+import io.ktor.server.routing.post
+import io.ktor.server.routing.put
+import io.ktor.server.routing.route
+import io.ktor.server.routing.routing
 
-fun Application.apiModule(repository: TaskRepository = TaskRepository()) {
-    install(ContentNegotiation) { json(Json { encodeDefaults = true }) }
+fun Application.taskModule(repository: TaskRepository = TaskRepository()) {
     routing {
-        get("/") { call.respondText("LifeManager API") }
-        get("/health") { call.respond(mapOf("status" to "ok", "apiVersion" to "v1")) }
         route("/api/v1/spaces/{spaceId}/tasks") {
             get {
-                if (call.parameters["spaceId"] != "$DEFAULT_SPACE_ID") {
+                if (call.parameters["spaceId"] != "${DEFAULT_SPACE_ID}") {
                     call.respond(HttpStatusCode.NotFound, ErrorResponse("Space not found"))
                     return@get
                 }
