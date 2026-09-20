@@ -14,6 +14,22 @@ This is a Kotlin Multiplatform project targeting Android, iOS, Desktop (JVM), Se
 
 * [/server](./server/src/main/kotlin) is for the Ktor server application.
 
+## Current task API
+
+The server currently exposes one deterministic shared space, `default`; authentication,
+users, shops, wallets, and currencies are intentionally deferred. Start the server with
+`./gradlew :server:run`, then use:
+
+- `GET /api/v1/spaces/default/tasks?q=term`
+- `POST /api/v1/spaces/default/tasks`
+- `PUT /api/v1/spaces/default/tasks/{id}`
+- `POST /api/v1/spaces/default/tasks/{id}/complete`
+- `DELETE /api/v1/spaces/default/tasks/{id}`
+
+The server owns recurrence advancement. Completing a recurring task moves its next
+activation forward according to the stored repetition cycles; a non-recurring task is
+marked done.
+
 * [/shared](./shared/src) is for the code that will be shared between all targets in the project.
   The most important subfolder is [commonMain](./shared/src/commonMain/kotlin). If preferred, you
   can add code to the platform-specific folders here too.
