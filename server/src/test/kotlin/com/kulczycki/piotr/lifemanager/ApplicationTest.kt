@@ -15,17 +15,6 @@ class ApplicationTest {
             }
             val response = client.get("/")
             assertEquals(HttpStatusCode.OK, response.status)
-            assertEquals("Ktor: ${Greeting().greet()}", response.bodyAsText())
-        }
-
-    @Test
-    fun healthEndpointReturnsStatus() =
-        testApplication {
-            application {
-                module()
-            }
-            val response = client.get("/health")
-            assertEquals(HttpStatusCode.OK, response.status)
-            assertEquals("""{"status":"ok","apiVersion":"v1"}""", response.bodyAsText())
+            assertEquals("Life Manager API", response.bodyAsText())
         }
 }

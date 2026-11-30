@@ -9,6 +9,7 @@ import com.kulczycki.piotr.lifemanager.domainModels.TaskRepetition
 import kotlinx.serialization.json.Json
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insertAndGetId
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -18,24 +19,25 @@ import org.jetbrains.exposed.v1.jdbc.update
 class SpaceRepository(
     private val json: Json = Json { ignoreUnknownKeys = true },
 ) {
-    fun list(): List<Space> = transaction {
+    fun list(userId: Int): List<Space> = transaction {
         SpaceEntity
-            .selectAll()
+            .selectAll().where { SpaceEntity.userId eq userId }
             .map(::toSpace)
     }
 
-    fun get(id: Int): Space = transaction {
+    fun get(userId: Int, id: Int): Space = transaction {
         SpaceEntity
             .selectAll()
-            .where { SpaceEntity.id eq id }
+            .where { (SpaceEntity.id eq id) and (SpaceEntity.userId eq userId) }
             .single()
             .let(::toSpace)
     }
 
-    fun create(input: SpaceInput): Space = transaction {
+    fun create(userId: Int, input: SpaceInput): Space = transaction {
         validate(input)
         val id = SpaceEntity.insertAndGetId {
             it[SpaceEntity.name] = input.name.trim()
+            it[SpaceEntity.userId] = userId
         }.value
 
         SpaceEntity
@@ -45,9 +47,9 @@ class SpaceRepository(
             .let(::toSpace)
     }
 
-    fun update(id: Int, input: SpaceInput): Space = transaction {
+    fun update(userId: Int, id: Int, input: SpaceInput): Space = transaction {
         validate(input)
-        val updated = SpaceEntity.update({ SpaceEntity.id eq id }) {
+        val updated = SpaceEntity.update({ (SpaceEntity.id eq id) and (SpaceEntity.userId eq userId) }) {
             it[SpaceEntity.name] = input.name.trim()
         }
         if (updated == 0) error("Space $id was not found")
@@ -59,8 +61,8 @@ class SpaceRepository(
             .let(::toSpace)
     }
 
-    fun delete(id: Int): Boolean = transaction {
-        SpaceEntity.deleteWhere { SpaceEntity.id eq id } > 0
+    fun delete(userId: Int, id: Int): Boolean = transaction {
+        SpaceEntity.deleteWhere { (SpaceEntity.id eq id) and (SpaceEntity.userId eq userId) } > 0
     }
 
     private fun validate(input: SpaceInput) {

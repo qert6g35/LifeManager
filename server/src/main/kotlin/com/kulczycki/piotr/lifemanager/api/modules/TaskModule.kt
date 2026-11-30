@@ -4,9 +4,11 @@ import com.kulczycki.piotr.lifemanager.api.DEFAULT_SPACE_ID
 import com.kulczycki.piotr.lifemanager.api.ErrorResponse
 import com.kulczycki.piotr.lifemanager.api.TaskListResponse
 import com.kulczycki.piotr.lifemanager.api.TaskResponse
+import com.kulczycki.piotr.lifemanager.api.userId
 import com.kulczycki.piotr.lifemanager.database.TaskRepository
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
+import io.ktor.server.auth.authenticate
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.delete
@@ -18,26 +20,28 @@ import io.ktor.server.routing.routing
 
 fun Application.taskModule(repository: TaskRepository = TaskRepository()) {
     routing {
-        route("/api/v1/spaces/{spaceId}/tasks") {
+        authenticate("auth-jwt") {
+            route("/api/v1/spaces/{spaceId}/tasks") {
             get {
-                if (call.parameters["spaceId"] != "${DEFAULT_SPACE_ID}") {
+                if (call.parameters["spaceId"] != "$DEFAULT_SPACE_ID") {
                     call.respond(HttpStatusCode.NotFound, ErrorResponse("Space not found"))
                     return@get
                 }
-                call.respond(TaskListResponse(repository.list(call.request.queryParameters["q"])))
+                call.respond(TaskListResponse(repository.list(call.userId(), call.request.queryParameters["q"])))
             }
             post {
-                call.respond(HttpStatusCode.Created, TaskResponse(repository.create(call.receive())))
+                call.respond(HttpStatusCode.Created, TaskResponse(repository.create(call.userId(), call.receive())))
             }
             put("/{id}") {
-                call.respond(TaskResponse(repository.update(call.parameters["id"]!!.toInt(), call.receive())))
+                call.respond(TaskResponse(repository.update(call.userId(), call.parameters["id"]!!.toInt(), call.receive())))
             }
             delete("/{id}") {
-                if (repository.delete(call.parameters["id"]!!.toInt())) call.respond(HttpStatusCode.NoContent)
+                if (repository.delete(call.userId(), call.parameters["id"]!!.toInt())) call.respond(HttpStatusCode.NoContent)
                 else call.respond(HttpStatusCode.NotFound, ErrorResponse("Task not found"))
             }
             post("/{id}/complete") {
-                call.respond(TaskResponse(repository.complete(call.parameters["id"]!!.toInt())))
+                call.respond(TaskResponse(repository.complete(call.userId(), call.parameters["id"]!!.toInt())))
+                }
             }
         }
     }
