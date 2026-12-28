@@ -1,7 +1,7 @@
 package com.kulczycki.piotr.lifemanager.api.modules
 
-import com.kulczycki.piotr.lifemanager.api.AuthConfig
 import com.kulczycki.piotr.lifemanager.api.ErrorResponse
+import com.kulczycki.piotr.lifemanager.api.LoginInput
 import com.kulczycki.piotr.lifemanager.database.UserRepository
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
@@ -15,27 +15,26 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class UserInput(val name: String, val pin: String)
 
-@Serializable
-data class LoginInput(val pin: String)
-
-@Serializable
-data class UserCreatedResponse(val userId: Int)
-
-@Serializable
-data class LoginResponse(val token: String)
-
 fun Application.authRouting(repository: UserRepository) {
     routing {
-        route("/api/v1") {
-            post("/users") {
+        route("/api/v1/auth/") {
+            post("register") {
                 val input = call.receive<UserInput>()
-                call.respond(HttpStatusCode.Created, UserCreatedResponse(repository.create(input.name, input.pin)))
-            }
-            post("/auth/login") {
-                val input = call.receive<LoginInput>()
-                val userId = repository.authenticate(input.pin)
+                runCatching { repository.create(input.name, input.pin) }
+                    .onFailure {
+                        call.respond(HttpStatusCode.Conflict, ErrorResponse(it.message ?: "Failed creating user"))
+                        return@post
+                    }
+                val newUser = repository.authenticate(input.name, input.pin)
                     ?: return@post call.respond(HttpStatusCode.Unauthorized, ErrorResponse("Invalid credentials"))
-                call.respond(LoginResponse(AuthConfig.token(userId)))
+                val authResponse = newUser.authResponse
+                call.respond(HttpStatusCode.Accepted, authResponse)
+            }
+            post("login") {
+                val input = call.receive<LoginInput>()
+                val user = repository.authenticate(input.name, input.pin)
+                    ?: return@post call.respond(HttpStatusCode.Unauthorized, ErrorResponse("Invalid credentials"))
+                call.respond(HttpStatusCode.Accepted, user.authResponse)
             }
         }
     }

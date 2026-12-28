@@ -22,7 +22,7 @@ The API already supports:
 - creating missing database tables and columns at startup;
 - serializing API responses as JSON.
 
-The server currently uses an H2 database in `./data/life_manager` and creates a default user and default space during startup. Recurring task completion is not fully implemented yet.
+The server currently uses an H2 database in `./data/life_manager`. Startup creates the schema but does not seed a default user or space; register a user, log in, then create a space before adding tasks. Recurring task completion is not fully implemented yet.
 
 ## Current task: server enhancement
 
@@ -30,13 +30,13 @@ The next task is to review and harden the server before expanding it with new do
 
 ### Authentication
 
-- review JWT validation, issuer, audience, signing secret, and token lifetime;
-- make missing or invalid `userId` claims fail safely instead of relying on `!!`;
-- verify that valid tokens are accepted and that malformed, expired, or old tokens are rejected;
-- replace the development fallback JWT secret and default PIN setup for production use;
-- add integration tests covering login, protected routes, and access with another user's data;
-- test the PIN hashing and verification behavior, including invalid credentials and edge cases;
-- verify and improve unauthorized, forbidden, and missing-resource responses.
+-[ ] review JWT validation, issuer, audience, signing secret, and token lifetime;
+-[ ] make missing or invalid `userId` claims fail safely instead of relying on `!!`;
+-[ ] verify that valid tokens are accepted and that malformed, expired, or old tokens are rejected;
+-[ ] replace the development fallback JWT secret for production use;
+-[ ] add integration tests covering login, protected routes, and access with another user's data;
+-[ ] test the PIN hashing and verification behavior, including invalid credentials and edge cases;
+-[ ] verify and improve unauthorized, forbidden, and missing-resource responses.
 
 ### Server review
 
@@ -53,17 +53,17 @@ The next task is to review and harden the server before expanding it with new do
 
 Additional ideas that are easy to miss:
 
-- add concurrency and race-condition tests for task completion and repeated updates;
-- add database constraints and foreign keys that match the repository assumptions;
-- ensure the API cannot modify or delete another user's space or task;
-- validate resource names, text lengths, numeric ranges, and malformed IDs centrally;
-- add structured server logs and request IDs to diagnose authentication and database errors;
-- consider cancellation, soft deletion, or archive state for tasks and spaces;
-- document the API with OpenAPI and include example requests and responses;
-- configure CORS explicitly for Android, desktop, and future browser clients;
-- add environment-based configuration for port, database URL, JWT secret, and timeouts;
-- add metrics and graceful shutdown for deployment;
-- add shops, wallets, and currencies only after the task/space authorization model is stable.
+-[ ] add concurrency and race-condition tests for task completion and repeated updates;
+-[ ] add database constraints and foreign keys that match the repository assumptions;
+-[ ] ensure the API cannot modify or delete another user's space or task;
+-[ ] validate resource names, text lengths, numeric ranges, and malformed IDs centrally;
+-[ ] add structured server logs and request IDs to diagnose authentication and database errors;
+-[ ] consider cancellation, soft deletion, or archive state for tasks and spaces;
+-[ ] document the API with OpenAPI and include example requests and responses;
+-[ ] configure CORS explicitly for Android, desktop, and future browser clients;
+-[ ] add environment-based configuration for port, database URL, JWT secret, and timeouts;
+-[ ] add metrics and graceful shutdown for deployment;
+-[ ] add shops, wallets, and currencies only after the task/space authorization model is stable.
 
 ## Authentication API
 
@@ -81,6 +81,7 @@ POST /api/v1/users
 ```
 
 A successful response contains the created user ID.
+The name must be unique (names are matched without regard to letter case).
 
 ### Log in
 
@@ -90,6 +91,7 @@ POST /api/v1/auth/login
 
 ```json
 {
+  "name": "Piotr",
   "pin": "1234"
 }
 ```
@@ -98,6 +100,7 @@ A successful response contains:
 
 ```json
 {
+  "name": "Piotr",
   "token": "<jwt>"
 }
 ```
@@ -145,7 +148,7 @@ The H2 database is configured in `DatabaseConfig.kt`:
 jdbc:h2:./data/life_manager;MODE=MYSQL;IGNORECASE=TRUE
 ```
 
-On startup, Exposed creates missing tables and columns and inserts development defaults if needed. Test databases and old local database files should not be committed to the repository.
+On startup, Exposed creates missing tables and columns; no default user or space is inserted. Existing database files are not automatically cleaned up. Test databases and local database files should not be committed to the repository.
 
 ## Build and run Android
 

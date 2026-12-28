@@ -1,10 +1,9 @@
 package com.kulczycki.piotr.lifemanager.api.modules
 
-import com.kulczycki.piotr.lifemanager.api.DEFAULT_SPACE_ID
 import com.kulczycki.piotr.lifemanager.api.ErrorResponse
 import com.kulczycki.piotr.lifemanager.api.TaskListResponse
 import com.kulczycki.piotr.lifemanager.api.TaskResponse
-import com.kulczycki.piotr.lifemanager.api.userId
+import com.kulczycki.piotr.lifemanager.api.withUserId
 import com.kulczycki.piotr.lifemanager.database.TaskRepository
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
@@ -22,25 +21,48 @@ fun Application.taskRouting(repository: TaskRepository) {
     routing {
         authenticate("auth-jwt") {
             route("/api/v1/spaces/{spaceId}/tasks") {
-            get {
-                if (call.parameters["spaceId"] != "$DEFAULT_SPACE_ID") {
-                    call.respond(HttpStatusCode.NotFound, ErrorResponse("Space not found"))
-                    return@get
+                get {
+                    val spaceId = call.parameters["spaceId"]?.toIntOrNull()
+                        ?: return@get call.respond(HttpStatusCode.BadRequest, ErrorResponse("Invalid space ID"))
+                    call.withUserId { userId ->
+                        call.respond(TaskListResponse(repository.list(userId, spaceId, call.request.queryParameters["q"])))
+                    }
                 }
-                call.respond(TaskListResponse(repository.list(call.userId(), call.request.queryParameters["q"])))
-            }
-            post {
-                call.respond(HttpStatusCode.Created, TaskResponse(repository.create(call.userId(), call.receive())))
-            }
-            put("/{id}") {
-                call.respond(TaskResponse(repository.update(call.userId(), call.parameters["id"]!!.toInt(), call.receive())))
-            }
-            delete("/{id}") {
-                if (repository.delete(call.userId(), call.parameters["id"]!!.toInt())) call.respond(HttpStatusCode.NoContent)
-                else call.respond(HttpStatusCode.NotFound, ErrorResponse("Task not found"))
-            }
-            post("/{id}/complete") {
-                call.respond(TaskResponse(repository.complete(call.userId(), call.parameters["id"]!!.toInt())))
+                post {
+                    val spaceId = call.parameters["spaceId"]?.toIntOrNull()
+                        ?: return@post call.respond(HttpStatusCode.BadRequest, ErrorResponse("Invalid space ID"))
+                    call.withUserId { userId ->
+                        call.respond(HttpStatusCode.Created, TaskResponse(repository.create(userId, spaceId, call.receive())))
+                    }
+                }
+                put("/{id}") {
+                    val spaceId = call.parameters["spaceId"]?.toIntOrNull()
+                        ?: return@put call.respond(HttpStatusCode.BadRequest, ErrorResponse("Invalid space ID"))
+                    call.withUserId { userId ->
+                        val taskId = call.parameters["id"]?.toIntOrNull()
+                            ?: return@withUserId call.respond(HttpStatusCode.BadRequest, ErrorResponse("Invalid task ID"))
+                        call.respond(TaskResponse(repository.update(userId, spaceId, taskId, call.receive())))
+                    }
+                }
+                delete("/{id}") {
+                    val spaceId = call.parameters["spaceId"]?.toIntOrNull()
+                        ?: return@delete call.respond(HttpStatusCode.BadRequest, ErrorResponse("Invalid space ID"))
+                    call.withUserId { userId ->
+                        val taskId = call.parameters["id"]?.toIntOrNull()
+                            ?: return@withUserId call.respond(HttpStatusCode.BadRequest, ErrorResponse("Invalid task ID"))
+                        if (repository.delete(userId, spaceId, taskId)) call.respond(HttpStatusCode.NoContent)
+                        else call.respond(HttpStatusCode.NotFound, ErrorResponse("Task not found"))
+                    }
+                }
+                post("/{id}/complete") {
+                    val spaceId = call.parameters["spaceId"]?.toIntOrNull()
+                        ?: return@post call.respond(HttpStatusCode.BadRequest, ErrorResponse("Invalid space ID"))
+                    call.withUserId { userId ->
+                        val taskId = call.parameters["id"]?.toIntOrNull()
+                            ?: return@withUserId call.respond(HttpStatusCode.BadRequest, ErrorResponse("Invalid task ID"))
+                        val task = repository.complete(userId, spaceId, taskId)
+                        call.respond(TaskResponse(task))
+                    }
                 }
             }
         }

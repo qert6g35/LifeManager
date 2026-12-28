@@ -2,11 +2,13 @@ package com.kulczycki.piotr.lifemanager.api
 
 import com.auth0.jwt.JWT
 import com.auth0.jwt.algorithms.Algorithm
+import io.ktor.http.HttpStatusCode
 import io.ktor.server.auth.jwt.JWTPrincipal
 import io.ktor.server.auth.jwt.jwt
 import io.ktor.server.auth.AuthenticationConfig
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.auth.principal
+import io.ktor.server.response.respond
 
 object AuthConfig {
     private const val issuer = "life-manager"
@@ -30,5 +32,14 @@ object AuthConfig {
             .sign(Algorithm.HMAC256(secret))
 }
 
-fun ApplicationCall.userId(): Int =
-    principal<JWTPrincipal>()!!.payload.getClaim("userId").asInt() ?: throw IllegalStateException("User ID not found in JWT token")
+fun ApplicationCall.userId(): Int? =
+    principal<JWTPrincipal>()?.payload?.getClaim("userId")?.asInt()
+
+suspend fun ApplicationCall.withUserId(block: suspend (Int) -> Unit) {
+    val userId = userId()
+    if (userId != null) {
+        block(userId)
+    } else {
+        respond(HttpStatusCode.Unauthorized, ErrorResponse("Invalid token"))
+    }
+}

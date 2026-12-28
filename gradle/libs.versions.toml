@@ -20,6 +20,7 @@ kotlinxDatetime = "0.8.0"
 ktor = "3.6.0"
 javaJwt = "4.6.1"
 logback = "1.6.3"
+napier = "2.7.1"
 material3 = "1.10.0-alpha05"
 exposed = "1.5.0"
 h2 = "2.5.250"
@@ -49,6 +50,7 @@ kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.
 # Serialization
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 logback = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
+napier = { module = "io.github.aakira:napier", version.ref = "napier" }
 ktor-serverCore = { module = "io.ktor:ktor-server-core-jvm", version.ref = "ktor" }
 ktor-serverNetty = { module = "io.ktor:ktor-server-netty-jvm", version.ref = "ktor" }
 ktor-serverTestHost = { module = "io.ktor:ktor-server-test-host-jvm", version.ref = "ktor" }

@@ -1,6 +1,5 @@
 package com.kulczycki.piotr.lifemanager.database
 
-import com.kulczycki.piotr.lifemanager.api.DEFAULT_SPACE_ID
 import com.kulczycki.piotr.lifemanager.api.TaskInput
 import com.kulczycki.piotr.lifemanager.domainModels.Task
 import com.kulczycki.piotr.lifemanager.domainModels.TaskRepetition
@@ -15,7 +14,6 @@ import org.jetbrains.exposed.v1.core.like
 import org.jetbrains.exposed.v1.jdbc.andWhere
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insertAndGetId
-import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
@@ -23,34 +21,34 @@ import org.jetbrains.exposed.v1.jdbc.update
 class TaskRepository(
     private val json: Json = Json { ignoreUnknownKeys = true },
 ) {
-    fun list(userId: Int, query: String?): List<Task> = transaction {
-        requireOwnSpace(userId)
+    fun list(userId: Int, spaceId: Int, query: String?): List<Task> = transaction {
+        requireOwnSpace(userId, spaceId)
         TaskEntity
             .selectAll()
-            .where { TaskEntity.spaceId eq DEFAULT_SPACE_ID }
+            .where { TaskEntity.spaceId eq spaceId }
             .let { rows -> if (query.isNullOrBlank()) rows else rows.andWhere { TaskEntity.title like "%${query.trim()}%" } }
             .orderBy(TaskEntity.isDone to SortOrder.ASC, TaskEntity.startEpochMillis to SortOrder.ASC)
             .map (::toTask)
     }
 
-    fun create(userId: Int, input: TaskInput): Task = transaction {
-        requireOwnSpace(userId)
+    fun create(userId: Int, spaceId: Int, input: TaskInput): Task = transaction {
+        requireOwnSpace(userId, spaceId)
         validate(input)
         val newElementID = TaskEntity.insertAndGetId {
-            it[spaceId] = DEFAULT_SPACE_ID
+            it[TaskEntity.spaceId] = spaceId
             it[title] = input.title.trim()
             it[description] = input.description
             it[startEpochMillis] = input.startEpochMillis
             it[lifetimeMillis] = input.lifetimeMillis
             it[repetitionJson] = input.repetition?.let { repetition -> json.encodeToString(repetition) }
         }.value
-        TaskEntity.selectAll().where { TaskEntity.id eq newElementID }.single().let(::toTask)
+        TaskEntity.selectAll().where { (TaskEntity.id eq newElementID) and (TaskEntity.spaceId eq spaceId) }.single().let(::toTask)
     }
 
-    fun update(userId: Int, id: Int, input: TaskInput): Task = transaction {
-        requireOwnTask(userId, id)
+    fun update(userId: Int, spaceId: Int, id: Int, input: TaskInput): Task = transaction {
+        requireOwnTask(userId, spaceId, id)
         validate(input)
-        val updated = TaskEntity.update({ (TaskEntity.id eq id) }) {
+        val updated = TaskEntity.update({ (TaskEntity.id eq id) and (TaskEntity.spaceId eq spaceId) }) {
             it[title] = input.title.trim()
             it[description] = input.description
             it[startEpochMillis] = input.startEpochMillis
@@ -59,25 +57,25 @@ class TaskRepository(
             it[repetitionIndex] = 0
         }
         if (updated == 0) error("Task $id was not found")
-        TaskEntity.selectAll().where { TaskEntity.id eq id }.single().let(::toTask)
+        TaskEntity.selectAll().where { (TaskEntity.id eq id) and (TaskEntity.spaceId eq spaceId) }.single().let(::toTask)
     }
 
-    fun delete(userId: Int, id: Int): Boolean = transaction {
-        if (!ownsTask(userId, id)) return@transaction false
-        TaskEntity.deleteWhere { (TaskEntity.id eq id) } > 0
+    fun delete(userId: Int, spaceId: Int, id: Int): Boolean = transaction {
+        if (!ownsTask(userId, spaceId, id)) return@transaction false
+        TaskEntity.deleteWhere { (TaskEntity.id eq id) and (TaskEntity.spaceId eq spaceId) } > 0
     }
 
-    fun complete(userId: Int, id: Int): Task = transaction {
-        requireOwnTask(userId, id)
-        val row = TaskEntity.selectAll().where { (TaskEntity.id eq id) }.singleOrNull()
+    fun complete(userId: Int, spaceId: Int, id: Int): Task = transaction {
+        requireOwnTask(userId, spaceId, id)
+        val row = TaskEntity.selectAll().where { (TaskEntity.id eq id) and (TaskEntity.spaceId eq spaceId) }.singleOrNull()
             ?: error("Task $id was not found")
         val repetition = row[TaskEntity.repetitionJson]?.let { json.decodeFromString<TaskRepetition>(it) }
         if (repetition == null) {
-            TaskEntity.update({ TaskEntity.id eq id }) { it[isDone] = true }
+            TaskEntity.update({ (TaskEntity.id eq id) and (TaskEntity.spaceId eq spaceId) }) { it[isDone] = true }
         } else {
             TODO("Not implemented yet: repeating tasks are not supported yet")
         }
-        TaskEntity.selectAll().where { TaskEntity.id eq id }.single().let(::toTask)
+        TaskEntity.selectAll().where { (TaskEntity.id eq id) and (TaskEntity.spaceId eq spaceId) }.single().let(::toTask)
     }
 
     private fun validate(input: TaskInput) {
@@ -85,20 +83,20 @@ class TaskRepository(
         require(input.lifetimeMillis > 0) { "Lifetime must be positive" }
     }
 
-    private fun requireOwnSpace(userId: Int) {
-        if (SpaceEntity.selectAll().where { (SpaceEntity.id eq DEFAULT_SPACE_ID) and (SpaceEntity.userId eq userId) }.singleOrNull() == null) {
+    private fun requireOwnSpace(userId: Int, spaceId: Int) {
+        if (SpaceEntity.selectAll().where { (SpaceEntity.id eq spaceId) and (SpaceEntity.userId eq userId) }.singleOrNull() == null) {
             error("Space not found")
         }
     }
 
-    private fun requireOwnTask(userId: Int, id: Int) {
-        if (!ownsTask(userId, id)) error("Task $id was not found")
+    private fun requireOwnTask(userId: Int, spaceId: Int, id: Int) {
+        if (!ownsTask(userId, spaceId, id)) error("Task $id was not found")
     }
 
-    private fun ownsTask(userId: Int, id: Int): Boolean =
+    private fun ownsTask(userId: Int, spaceId: Int, id: Int): Boolean =
         TaskEntity.innerJoin(SpaceEntity)
             .selectAll()
-            .where { (TaskEntity.id eq id) and (SpaceEntity.userId eq userId) }
+            .where { (TaskEntity.id eq id) and (TaskEntity.spaceId eq spaceId) and (SpaceEntity.userId eq userId) }
             .singleOrNull() != null
 
     private fun toTask(row: ResultRow) = Task(
