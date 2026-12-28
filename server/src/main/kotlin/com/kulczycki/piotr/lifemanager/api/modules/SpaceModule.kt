@@ -29,7 +29,10 @@ fun Application.spaceRouting(repository: SpaceRepository) {
                 }
                 post {
                     call.withUserId { userId ->
-                        call.respond(HttpStatusCode.Created, SpaceResponse(repository.create(userId, call.receive())))
+                        call.respond(
+                            HttpStatusCode.Created,
+                            SpaceResponse(repository.create(userId, call.receive()))
+                        )
                     }
                 }
                 put("/{id}") {

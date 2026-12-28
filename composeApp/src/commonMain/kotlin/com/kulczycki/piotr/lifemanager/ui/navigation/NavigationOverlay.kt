@@ -29,6 +29,7 @@ fun NavigationOverlay(content: @Composable () -> Unit) {
     val navigationManager = koinInject<AppNavigationManager>()
     val userSession = koinInject<UserSession>()
     val currentDestination by navigationManager.currentDestination.collectAsState()
+    val loggedInUser by userSession.user.collectAsState()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val showNavigation = currentDestination == HomeViewRoute
@@ -58,7 +59,12 @@ fun NavigationOverlay(content: @Composable () -> Unit) {
             topBar = {
                 if (showNavigation) {
                     TopAppBar(
-                        title = { Text("Life Manager") },
+                        title = {
+                            androidx.compose.foundation.layout.Column {
+                                Text("Life Manager")
+                                Text("Zalogowano jako ${loggedInUser?.name.orEmpty()}")
+                            }
+                        },
                         navigationIcon = {
                             TextButton(onClick = { scope.launch { drawerState.open() } }) {
                                 Text("Menu")

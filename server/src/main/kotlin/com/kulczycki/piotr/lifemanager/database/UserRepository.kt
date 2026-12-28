@@ -19,23 +19,17 @@ data class AuthenticatedUser(val id: Int, val name: String) {
 }
 
 class UserRepository {
-    fun create(name: String, pin: String): Int = transaction {
-        val normalizedName = name.trim()
+    fun create(newUserName: String, pin: String): Int = transaction {
+        val normalizedName = newUserName.trim()
         require(normalizedName.isNotBlank()) { "Name must not be blank" }
         require(pin.length >= 4 && pin.all(Char::isDigit)) { "PIN must contain at least 4 digits" }
         require(UserEntity.selectAll().none { it[UserEntity.name].equals(normalizedName, ignoreCase = true) }) {
             "Name is already in use"
         }
         val id = UserEntity.insertAndGetId {
-            it[UserEntity.name] = normalizedName
+            it[name] = normalizedName
             it[pinHash] = PinHasher.hash(pin)
         }.value
-        SpaceEntity.update({
-            (SpaceEntity.id eq com.kulczycki.piotr.lifemanager.api.DEFAULT_SPACE_ID) and
-                (SpaceEntity.userId eq null)
-        }) {
-            it[userId] = id
-        }
         id
     }
 

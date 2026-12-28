@@ -42,7 +42,7 @@ fun NavigationHosting(
 
         composable(HomeViewRoute) { route ->
             check(route == HomeViewRoute) { "Unexpected route for home destination: $route" }
-            HomeView(userName = loggedInUser?.name.orEmpty())
+            HomeView()
         }
     }
 }
