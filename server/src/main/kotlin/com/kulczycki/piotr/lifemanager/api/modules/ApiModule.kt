@@ -2,15 +2,20 @@ package com.kulczycki.piotr.lifemanager.api.modules
 
 import com.kulczycki.piotr.lifemanager.api.AuthConfig
 import io.ktor.server.auth.Authentication
-import io.ktor.server.auth.install
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.*
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.*
 import kotlinx.serialization.json.Json
+import com.kulczycki.piotr.lifemanager.database.SpaceRepository
+import com.kulczycki.piotr.lifemanager.database.TaskRepository
+import com.kulczycki.piotr.lifemanager.database.UserRepository
+import org.koin.core.context.GlobalContext
 
 fun Application.apiModule() {
+    val koin = GlobalContext.get()
+
     // module installations
     install(ContentNegotiation) { json(Json { encodeDefaults = true }) }
     install(Authentication) { AuthConfig.configure(this) }
@@ -24,7 +29,7 @@ fun Application.apiModule() {
 
 
     // routes
-    authModule()
-    spaceModule()
-    taskModule()
+    authRouting(koin.get<UserRepository>())
+    spaceRouting(koin.get<SpaceRepository>())
+    taskRouting(koin.get<TaskRepository>())
 }

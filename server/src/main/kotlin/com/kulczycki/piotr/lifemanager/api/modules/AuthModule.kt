@@ -24,7 +24,7 @@ data class UserCreatedResponse(val userId: Int)
 @Serializable
 data class LoginResponse(val token: String)
 
-fun Application.authModule(repository: UserRepository = UserRepository()) {
+fun Application.authRouting(repository: UserRepository) {
     routing {
         route("/api/v1") {
             post("/users") {

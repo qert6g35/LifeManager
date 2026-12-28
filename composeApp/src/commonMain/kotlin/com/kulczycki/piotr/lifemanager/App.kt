@@ -19,11 +19,12 @@ import androidx.compose.ui.unit.dp
 import com.kulczycki.piotr.lifemanager.api.TaskInput
 import com.kulczycki.piotr.lifemanager.repos.TasksRepository
 import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 
 @Composable
 fun App() {
     val scope = rememberCoroutineScope()
-    val tasksRepository = remember { TasksRepository() }
+    val tasksRepository = koinInject<TasksRepository>()
     val tasks by tasksRepository.tasks.collectAsState()
     var title by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }

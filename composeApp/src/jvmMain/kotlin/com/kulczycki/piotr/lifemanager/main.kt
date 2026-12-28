@@ -2,8 +2,11 @@ package com.kulczycki.piotr.lifemanager
 
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import org.koin.core.context.startKoin
 
-fun main() =
+fun main() {
+    startKoin { modules(appModule) }
+
     application {
         Window(
             onCloseRequest = ::exitApplication,
@@ -12,3 +15,4 @@ fun main() =
             App()
         }
     }
+}

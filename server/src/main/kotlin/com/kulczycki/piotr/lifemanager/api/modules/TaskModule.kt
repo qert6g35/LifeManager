@@ -18,7 +18,7 @@ import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 
-fun Application.taskModule(repository: TaskRepository = TaskRepository()) {
+fun Application.taskRouting(repository: TaskRepository) {
     routing {
         authenticate("auth-jwt") {
             route("/api/v1/spaces/{spaceId}/tasks") {

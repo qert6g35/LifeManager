@@ -19,7 +19,7 @@ import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import kotlin.text.toInt
 
-fun Application.spaceModule(repository: SpaceRepository = SpaceRepository()) {
+fun Application.spaceRouting(repository: SpaceRepository) {
     routing {
         authenticate("auth-jwt") {
             route("/api/v1/spaces") {
