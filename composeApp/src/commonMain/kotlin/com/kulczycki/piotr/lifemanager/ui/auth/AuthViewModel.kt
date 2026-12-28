@@ -9,7 +9,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -57,29 +56,31 @@ class AuthViewModel(
         _state.update { it.copy(pin = pin, error = null) }
     }
 
-    fun login() = submit { name, pin -> userSession.login(name, pin) }
+    fun login(onSuccess: () -> Unit = {}) = submit(onSuccess) { name, pin -> userSession.login(name, pin) }
 
-    fun register() = submit { name, pin -> userSession.register(name, pin) }
+    fun register(onSuccess: () -> Unit = {}) = submit(onSuccess) { name, pin -> userSession.register(name, pin) }
 
-    private fun submit(action: suspend (String, String) -> Unit) {
+    private fun submit(onSuccess: () -> Unit, action: suspend (String, String) -> Unit) {
         val current = _state.value
         if (current.isLoading || current.name.isBlank() || current.pin.isBlank()) return
 
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true, error = null) }
+            var succeeded = false
             try {
                 action(current.name, current.pin)
+                succeeded = true
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (error: Exception) {
                 Napier.e("Failed to submit auth request, e: ${error.localizedMessage}", error)
                 _state.update { it.copy(error = error.localizedMessage ?: "Wystąpił błąd") }
             } finally {
-                delay(3000)
                 _state.update { it.copy(isLoading = false) }
+                if (succeeded) {
+                    onSuccess()
+                }
             }
         }
     }
 }
-
-

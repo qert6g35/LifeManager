@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -26,20 +27,29 @@ import androidx.compose.ui.unit.dp
 import org.koin.compose.koinInject
 
 @Composable
-fun AuthScreen() {
+fun AuthScreen(onLoginSuccess: () -> Unit = {}) {
     val viewModel = koinInject<AuthViewModel>()
     val state by viewModel.state.collectAsState()
 
-    val loggedInUserName = state.loggedInUserName
-    if (loggedInUserName != null) {
+    if (state.isLoading) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("Zalogowano jako $loggedInUserName", style = MaterialTheme.typography.headlineSmall)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Logowanie ...", style = MaterialTheme.typography.headlineSmall)
+                Spacer(Modifier.height(16.dp))
+                CircularProgressIndicator()
+            }
         }
         return
     }
 
     val isRegistration = state.destination == AuthDestination.Registration
-    val submit = if (isRegistration) viewModel::register else viewModel::login
+    val submit = {
+        if (isRegistration) {
+            viewModel.register(onLoginSuccess)
+        } else {
+            viewModel.login(onLoginSuccess)
+        }
+    }
     val switchMode = if (isRegistration) viewModel::showLogin else viewModel::showRegistration
 
     Column(
@@ -98,4 +108,3 @@ fun AuthScreen() {
         }
     }
 }
-
