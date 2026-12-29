@@ -1,11 +1,13 @@
 package com.kulczycki.piotr.lifemanager.database
 
 import com.kulczycki.piotr.lifemanager.api.SpaceInput
+import com.kulczycki.piotr.lifemanager.api.ApiException
 import com.kulczycki.piotr.lifemanager.database.models.SpaceEntity
 import com.kulczycki.piotr.lifemanager.database.models.TaskEntity
 import com.kulczycki.piotr.lifemanager.domainModels.Space
 import com.kulczycki.piotr.lifemanager.domainModels.Task
 import com.kulczycki.piotr.lifemanager.domainModels.TaskRepetition
+import io.ktor.http.HttpStatusCode
 import kotlinx.serialization.json.Json
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.eq
@@ -29,8 +31,9 @@ class SpaceRepository(
         SpaceEntity
             .selectAll()
             .where { (SpaceEntity.id eq id) and (SpaceEntity.userId eq userId) }
-            .single()
-            .let(::toSpace)
+            .singleOrNull()
+            ?.let(::toSpace)
+            ?: throw ApiException(HttpStatusCode.BadRequest, "Space $id was not found")
     }
 
     fun create(userId: Int, input: SpaceInput): Space = transaction {
@@ -52,7 +55,7 @@ class SpaceRepository(
         val updated = SpaceEntity.update({ (SpaceEntity.id eq id) and (SpaceEntity.userId eq userId) }) {
             it[SpaceEntity.name] = input.name.trim()
         }
-        if (updated == 0) error("Space $id was not found")
+        if (updated == 0) throw ApiException(HttpStatusCode.BadRequest, "Space $id was not found")
 
         SpaceEntity
             .selectAll()
@@ -61,12 +64,13 @@ class SpaceRepository(
             .let(::toSpace)
     }
 
-    fun delete(userId: Int, id: Int): Boolean = transaction {
-        SpaceEntity.deleteWhere { (SpaceEntity.id eq id) and (SpaceEntity.userId eq userId) } > 0
+    fun delete(userId: Int, id: Int): Unit = transaction {
+        val deleted = SpaceEntity.deleteWhere { (SpaceEntity.id eq id) and (SpaceEntity.userId eq userId) }
+        if (deleted == 0) throw ApiException(HttpStatusCode.BadRequest, "Space $id was not found")
     }
 
     private fun validate(input: SpaceInput) {
-        require(input.name.isNotBlank()) { "Space name must not be blank" }
+        if (input.name.isBlank()) throw ApiException(HttpStatusCode.BadRequest, "Space name must not be blank")
     }
 
     private fun toSpace(row: ResultRow): Space {

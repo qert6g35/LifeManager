@@ -1,10 +1,12 @@
 package com.kulczycki.piotr.lifemanager.database
 
 import com.kulczycki.piotr.lifemanager.api.TaskInput
+import com.kulczycki.piotr.lifemanager.api.ApiException
 import com.kulczycki.piotr.lifemanager.domainModels.Task
 import com.kulczycki.piotr.lifemanager.domainModels.TaskRepetition
 import com.kulczycki.piotr.lifemanager.database.models.TaskEntity
 import com.kulczycki.piotr.lifemanager.database.models.SpaceEntity
+import io.ktor.http.HttpStatusCode
 import kotlinx.serialization.json.Json
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
@@ -56,19 +58,20 @@ class TaskRepository(
             it[repetitionJson] = input.repetition?.let { repetition -> json.encodeToString(repetition) }
             it[repetitionIndex] = 0
         }
-        if (updated == 0) error("Task $id was not found")
+        if (updated == 0) throw ApiException(HttpStatusCode.BadRequest, "Task $id was not found")
         TaskEntity.selectAll().where { (TaskEntity.id eq id) and (TaskEntity.spaceId eq spaceId) }.single().let(::toTask)
     }
 
-    fun delete(userId: Int, spaceId: Int, id: Int): Boolean = transaction {
-        if (!ownsTask(userId, spaceId, id)) return@transaction false
-        TaskEntity.deleteWhere { (TaskEntity.id eq id) and (TaskEntity.spaceId eq spaceId) } > 0
+    fun delete(userId: Int, spaceId: Int, id: Int): Unit = transaction {
+        requireOwnTask(userId, spaceId, id)
+        val deleted = TaskEntity.deleteWhere { (TaskEntity.id eq id) and (TaskEntity.spaceId eq spaceId) }
+        if (deleted == 0) throw ApiException(HttpStatusCode.BadRequest, "Task $id was not found")
     }
 
     fun complete(userId: Int, spaceId: Int, id: Int): Task = transaction {
         requireOwnTask(userId, spaceId, id)
         val row = TaskEntity.selectAll().where { (TaskEntity.id eq id) and (TaskEntity.spaceId eq spaceId) }.singleOrNull()
-            ?: error("Task $id was not found")
+            ?: throw ApiException(HttpStatusCode.BadRequest, "Task $id was not found")
         val repetition = row[TaskEntity.repetitionJson]?.let { json.decodeFromString<TaskRepetition>(it) }
         if (repetition == null) {
             TaskEntity.update({ (TaskEntity.id eq id) and (TaskEntity.spaceId eq spaceId) }) { it[isDone] = true }
@@ -79,18 +82,20 @@ class TaskRepository(
     }
 
     private fun validate(input: TaskInput) {
-        require(input.title.isNotBlank()) { "Title must not be blank" }
-        require(input.lifetimeMillis > 0) { "Lifetime must be positive" }
+        if (input.title.isBlank()) throw ApiException(HttpStatusCode.BadRequest, "Title must not be blank")
+        if (input.lifetimeMillis <= 0) throw ApiException(HttpStatusCode.BadRequest, "Lifetime must be positive")
     }
 
     private fun requireOwnSpace(userId: Int, spaceId: Int) {
-        if (SpaceEntity.selectAll().where { (SpaceEntity.id eq spaceId) and (SpaceEntity.userId eq userId) }.singleOrNull() == null) {
-            error("Space not found")
+        if (SpaceEntity.selectAll().where { (SpaceEntity.id eq spaceId) and (SpaceEntity.userId eq userId) }.empty()) {
+            throw ApiException(HttpStatusCode.BadRequest, "Space not found")
         }
     }
 
     private fun requireOwnTask(userId: Int, spaceId: Int, id: Int) {
-        if (!ownsTask(userId, spaceId, id)) error("Task $id was not found")
+        if (!ownsTask(userId, spaceId, id)) {
+            throw ApiException(HttpStatusCode.BadRequest, "Task $id was not found")
+        }
     }
 
     private fun ownsTask(userId: Int, spaceId: Int, id: Int): Boolean =
